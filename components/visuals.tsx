@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import type { MaskTheme } from "@/lib/demo-data";
+import type { VenetianMaskDesign } from "@/lib/mask-design";
 
 export type IconName =
   | "compass"
@@ -29,7 +30,10 @@ export type IconName =
   | "more"
   | "smile"
   | "logout"
-  | "sun";
+  | "sun"
+  | "mic"
+  | "pause"
+  | "play";
 
 const glyphs: Record<IconName, ReactNode> = {
   compass: <><circle cx="12" cy="12" r="8.6" /><path d="m15.6 8.4-2.1 5.1-5.1 2.1 2.1-5.1 5.1-2.1Z" /></>,
@@ -60,6 +64,9 @@ const glyphs: Record<IconName, ReactNode> = {
   smile: <><circle cx="12" cy="12" r="9" /><path d="M8 14.5s1.3 2.2 4 2.2 4-2.2 4-2.2M9 9h.1m5.8 0h.1" /></>,
   logout: <><path d="M10 17l5-5-5-5m5 5H3" /><path d="M12 3h6a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-6" /></>,
   sun: <><circle cx="12" cy="12" r="4" /><path d="M12 2v2m0 16v2M4.9 4.9l1.4 1.4m11.4 11.4 1.4 1.4M2 12h2m16 0h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4" /></>,
+  mic: <><rect x="9" y="3" width="6" height="12" rx="3" /><path d="M5 11a7 7 0 0 0 14 0m-7 7v3m-4 0h8" /></>,
+  pause: <><path d="M8 5v14m8-14v14" /></>,
+  play: <path d="m8 5 12 7-12 7V5Z" />,
 };
 
 export function Icon({
@@ -110,25 +117,37 @@ export function BrandMark({ light = false }: { light?: boolean }) {
 
 export function MaskAvatar({
   theme = "sage",
+  design,
   size = "regular",
   className = "",
 }: {
   theme?: MaskTheme;
+  design?: VenetianMaskDesign;
   size?: "small" | "regular" | "large" | "hero";
   className?: string;
 }) {
+  const activeTheme = design?.theme ?? theme;
+  const style = design?.style ?? "colombina";
+  const shapes = {
+    colombina: "M11 31C19 18 28 13 40 18c12-5 21 0 29 13l-8 11c-3.8 5.2-8 7.8-12.8 7.8-3.3 0-6-1.4-8.2-4.2-2.2 2.8-4.9 4.2-8.2 4.2-4.8 0-9-2.6-12.8-7.8L11 31Z",
+    bauta: "M12 24c7-9 17-13 28-10 11-3 21 1 28 10l-5 20c-2 9-7 13-15 15l-8-8-8 8c-8-2-13-6-15-15l-5-20Z",
+    volto: "M18 15c7-5 14-7 22-6 8-1 15 1 22 6 6 9 7 22 2 34-4 9-12 16-24 21-12-5-20-12-24-21-5-12-4-25 2-34Z",
+  } satisfies Record<NonNullable<VenetianMaskDesign["style"]>, string>;
+
   return (
-    <span className={`mask-avatar mask-avatar--${theme} mask-avatar--${size} ${className}`}>
+    <span className={`mask-avatar mask-avatar--${activeTheme} mask-avatar--${size}${design ? ` mask-avatar--material-${design.material} mask-avatar--style-${design.style} mask-avatar--ornament-${design.ornament}` : ""} ${className}`}>
       <span className="mask-avatar__glow" />
       <svg aria-hidden="true" viewBox="0 0 80 80" className="mask-avatar__art">
-        <path
-          className="mask-avatar__silhouette"
-          d="M11 31C19 18 28 13 40 18c12-5 21 0 29 13l-8 11c-3.8 5.2-8 7.8-12.8 7.8-3.3 0-6-1.4-8.2-4.2-2.2 2.8-4.9 4.2-8.2 4.2-4.8 0-9-2.6-12.8-7.8L11 31Z"
-        />
+        <path className="mask-avatar__silhouette" d={shapes[style]} />
         <path className="mask-avatar__eye" d="m19 30 14-2.4-3.5 9.1c-4.8.3-8.3-2-10.5-6.7Z" />
         <path className="mask-avatar__eye" d="m61 30-14-2.4 3.5 9.1c4.8.3 8.3-2 10.5-6.7Z" />
         <path className="mask-avatar__detail" d="M35 42h10M40 18v-6m-4 0h8" />
-        <circle className="mask-avatar__star" cx="40" cy="60" r="2.2" />
+        {design?.ornament === "filigree" && <g className="mask-avatar__ornament"><path d="M16 37c-5-4-5-10 0-12 4-1 6 3 3 5-2 1-3-1-2-2m47 9c5-4 5-10 0-12-4-1-6 3-3 5 2 1 3-1 2-2" /><path d="M20 43c-1 4 1 6 4 6m36-6c1 4-1 6-4 6" /></g>}
+        {design?.ornament === "feather" && <g className="mask-avatar__ornament"><path d="M40 17c-7-7-6-13-2-16 7 5 9 10 6 16m-5-7 5 5m-7-9 6 5m-28 23c-3-3-5-7-4-10m55 10c3-3 5-7 4-10" /></g>}
+        {design?.ornament === "rosette" && <g className="mask-avatar__ornament"><circle cx="40" cy="14" r="5" /><circle cx="40" cy="14" r="2" /><path d="m40 7 1.5 3.5L45 12l-3.5 1.5L40 17l-1.5-3.5L35 12l3.5-1.5L40 7Z" /></g>}
+        {design?.symbol === "moon" && <path className="mask-avatar__symbol" d="M42 56a6 6 0 0 1-7-8 7 7 0 1 0 7 8Z" />}
+        {design?.symbol === "lion" && <g className="mask-avatar__symbol"><circle cx="40" cy="59" r="4" /><path d="M37 59h6m-3-3v6m-5-8-2-2m12 2 2-2" /></g>}
+        {(!design || design.symbol === "star") && <path className="mask-avatar__star" d="m40 54 1.4 3.2 3.6 1.2-3.6 1.3L40 63l-1.4-3.3-3.6-1.3 3.6-1.2L40 54Z" />}
       </svg>
       <span className="sr-only">Máscara ilustrada</span>
     </span>

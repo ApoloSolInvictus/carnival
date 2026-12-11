@@ -1,23 +1,32 @@
 "use client";
 
-import { useEffect, useState, type FormEvent, type ReactNode } from "react";
+import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { agoraPosts, initialConversations, people, type MaskTheme, type Person } from "@/lib/demo-data";
 import { BrandMark, Icon, type IconName, MaskAvatar } from "@/components/visuals";
 import { LanguageSwitcher } from "@/components/language-switcher";
+import { MaskAtelier } from "@/components/mask-atelier";
+import { VoiceRecorder } from "@/components/voice-recorder";
 import { useLocale } from "@/components/locale-provider";
 import type { TranslationKey } from "@/lib/i18n";
+import { defaultMaskDesign, isVenetianMaskDesign, maskDesignForTheme, maskDesignStorageKey, maskHistoryStorageKey, readMaskHistory, type MaskVersion, type VenetianMaskDesign } from "@/lib/mask-design";
+import { validateMusicLink, validateVoicePayload } from "@/lib/media-policy.mjs";
 
 type Section = "discover" | "connections" | "messages" | "agora" | "preferences" | "settings" | "profile";
 
 type AgoraPost = {
   id: string;
   author: string;
+  nickname?: string;
   theme: MaskTheme;
   location: string;
   topic: string;
   text: string;
   replies: number;
+  design?: VenetianMaskDesign;
 };
+
+type VoiceMessage = { id: string; conversationId: string; url: string; durationSeconds: number; sizeBytes: number; mimeType: string };
+type SharedMusicLink = { id: string; conversationId: string; url: string; service: string };
 
 function demoNotice(message: string) {
   window.dispatchEvent(new CustomEvent("carnival:notice", { detail: message }));
@@ -57,11 +66,30 @@ export default function CarnivalApp() {
   const [messageDraft, setMessageDraft] = useState("");
   const [posts, setPosts] = useState<AgoraPost[]>(agoraPosts);
   const [likedPosts, setLikedPosts] = useState<string[]>([]);
-  const [maskTheme, setMaskTheme] = useState<MaskTheme>("ink");
+  const [maskDesign, setMaskDesign] = useState<VenetianMaskDesign>(defaultMaskDesign);
+  const [maskHistory, setMaskHistory] = useState<MaskVersion[]>([]);
+  const [voiceMessages, setVoiceMessages] = useState<VoiceMessage[]>([]);
+  const [musicLinks, setMusicLinks] = useState<SharedMusicLink[]>([]);
+  const voiceUrls = useRef<string[]>([]);
   const [showOnline, setShowOnline] = useState(true);
   const [openToEveryone, setOpenToEveryone] = useState(true);
   const [quietMode, setQuietMode] = useState(false);
   const [privacyMode, setPrivacyMode] = useState(true);
+
+  useEffect(() => {
+    try {
+      const storedDesign = window.localStorage.getItem(maskDesignStorageKey);
+      if (storedDesign) {
+        const parsed: unknown = JSON.parse(storedDesign);
+        if (isVenetianMaskDesign(parsed)) setMaskDesign(parsed);
+      }
+      setMaskHistory(readMaskHistory(window.localStorage.getItem(maskHistoryStorageKey)));
+    } catch {
+      setMaskHistory([]);
+    }
+  }, []);
+
+  useEffect(() => () => voiceUrls.current.forEach((url) => URL.revokeObjectURL(url)), []);
 
   useEffect(() => {
     const handleNotice = (event: Event) => {
@@ -112,6 +140,64 @@ export default function CarnivalApp() {
     setMessageDraft("");
   }
 
+  function addVoiceMessage(blob: Blob, durationSeconds: number) {
+    const issue = validateVoicePayload({ mimeType: blob.type, sizeBytes: blob.size, durationSeconds });
+    if (issue) {
+      notify(t(issue === "unsupported-type" ? "voice.error.format" : issue === "invalid-size" ? "voice.error.size" : "voice.error.duration"));
+      return;
+    }
+    const url = URL.createObjectURL(blob);
+    voiceUrls.current.push(url);
+    setVoiceMessages((current) => [...current, { id: crypto.randomUUID(), conversationId: activeConversation, url, durationSeconds, sizeBytes: blob.size, mimeType: blob.type }]);
+  }
+
+  function deleteLocalVoice(id: string) {
+    const message = voiceMessages.find((item) => item.id === id);
+    if (message) {
+      URL.revokeObjectURL(message.url);
+      voiceUrls.current = voiceUrls.current.filter((url) => url !== message.url);
+    }
+    setVoiceMessages((current) => current.filter((item) => item.id !== id));
+    notify(t("message.deleted.local"));
+  }
+
+  function deleteLocalMusic(id: string) {
+    setMusicLinks((current) => current.filter((item) => item.id !== id));
+    notify(t("message.deleted.local"));
+  }
+
+  function deleteLocalText(index: number) {
+    setConversations((current) => current.map((conversation) => conversation.id === activeConversation
+      ? { ...conversation, messages: conversation.messages.filter((_, messageIndex) => messageIndex !== index) }
+      : conversation));
+    notify(t("message.deleted.local"));
+  }
+
+  function addMusicLink(input: string) {
+    const result = validateMusicLink(input);
+    if (!result.ok) {
+      const key: TranslationKey = result.reason === "unsafe-url" ? "music.error.unsafe" : result.reason === "unsupported-service" ? "music.error.service" : "music.error.invalid";
+      notify(t(key));
+      return false;
+    }
+    setMusicLinks((current) => [...current, { id: crypto.randomUUID(), conversationId: activeConversation, url: result.url, service: result.service }]);
+    notify(t("music.link.added", { service: result.service }));
+    return true;
+  }
+
+  function saveMaskVersion() {
+    const version: MaskVersion = { id: crypto.randomUUID(), createdAt: new Date().toISOString(), design: maskDesign };
+    const nextHistory = [version, ...maskHistory].slice(0, 12);
+    try {
+      window.localStorage.setItem(maskDesignStorageKey, JSON.stringify(maskDesign));
+      window.localStorage.setItem(maskHistoryStorageKey, JSON.stringify(nextHistory));
+      setMaskHistory(nextHistory);
+      notify(t("atelier.saved.local"));
+    } catch {
+      notify(t("atelier.error.storage"));
+    }
+  }
+
   function publishPost(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const text = composer.trim();
@@ -119,8 +205,10 @@ export default function CarnivalApp() {
     setPosts((current) => [
       {
         id: `post-${Date.now()}`,
-        author: "Tu máscara",
-        theme: maskTheme,
+        author: "Alex Rivera",
+        nickname: "@alex.rivera",
+        theme: maskDesign.theme,
+        design: maskDesign,
         location: locale === "en" ? "Right now" : "Ahora mismo",
         topic: t("agora.topic.question"),
         text,
@@ -154,7 +242,7 @@ export default function CarnivalApp() {
         aria-label={t("action.closeMenu")}
         onClick={() => setMobileMenuOpen(false)}
       />
-      <aside className={`sidebar${mobileMenuOpen ? " sidebar--open" : ""}`} aria-label={t("sidebar.personal")}>
+        <aside className={`sidebar${mobileMenuOpen ? " sidebar--open" : ""}`} aria-label={t("sidebar.personal")}>
         <a className="brand" href="#inicio" onClick={(event) => { event.preventDefault(); goTo("discover"); }}>
           <span className="brand__symbol"><BrandMark /></span>
           <span className="brand__text"><strong>CARNIVAL</strong><small>WHERE MINDS MEET</small></span>
@@ -192,7 +280,7 @@ export default function CarnivalApp() {
             <button aria-label={t("action.premium")} onClick={() => goTo("preferences")}><Icon name="arrow" size={15} /></button>
           </div>
           <button className="account-chip" onClick={() => goTo("profile")}>
-            <MaskAvatar theme={maskTheme} size="small" />
+            <MaskAvatar design={maskDesign} size="small" />
             <span className="account-chip__copy"><strong>Alex Rivera</strong><small>{t("sidebar.demo")}</small></span>
             <Icon name="more" size={18} />
           </button>
@@ -208,7 +296,7 @@ export default function CarnivalApp() {
           <div className="topbar__actions">
             <LanguageSwitcher compact />
             <button className="icon-button notification-button" aria-label={t("action.notifications")} onClick={() => notify(t("toast.notifications"))}><Icon name="bell" size={18} /><i /></button>
-            <button className="topbar__profile" aria-label={t("nav.profile")} onClick={() => goTo("profile")}><MaskAvatar theme={maskTheme} size="small" /></button>
+            <button className="topbar__profile" aria-label={t("nav.profile")} onClick={() => goTo("profile")}><MaskAvatar design={maskDesign} size="small" /></button>
           </div>
         </header>
 
@@ -245,6 +333,13 @@ export default function CarnivalApp() {
             onSend={sendMessage}
             onTranslate={() => notify(t("message.translate.pending"))}
             onReveal={() => notify(t("message.reveal.pending"))}
+            voiceMessages={voiceMessages}
+            musicLinks={musicLinks}
+            onAddVoice={addVoiceMessage}
+            onShareMusic={addMusicLink}
+            onDeleteText={deleteLocalText}
+            onDeleteVoice={deleteLocalVoice}
+            onDeleteMusic={deleteLocalMusic}
           />
         )}
 
@@ -252,6 +347,7 @@ export default function CarnivalApp() {
           <AgoraView
             posts={posts}
             composer={composer}
+            maskDesign={maskDesign}
             setComposer={setComposer}
             onPublish={publishPost}
             likedPosts={likedPosts}
@@ -280,7 +376,7 @@ export default function CarnivalApp() {
         )}
 
         {section === "profile" && (
-          <ProfileView theme={maskTheme} setTheme={setMaskTheme} onSave={() => notify(t("profile.saved"))} onEdit={() => notify(t("profile.edit.pending"))} />
+          <ProfileView design={maskDesign} history={maskHistory} setDesign={setMaskDesign} onSave={saveMaskVersion} onEdit={() => notify(t("profile.edit.pending"))} />
         )}
 
         <footer className="page-footer"><span>{t("footer.note")}</span><span>© 2026 CARNIVAL</span></footer>
@@ -307,9 +403,9 @@ export default function CarnivalApp() {
           <div className="plan-card__top"><div className="plan-card__mark"><Icon name="sparkle" size={16} /></div><span>{t("sidebar.premium.eyebrow")}</span></div>
           <h3>Carnival <em>Premium</em></h3>
           <p>{t("sidebar.premium.body")}</p>
-          <div className="plan-card__price"><strong>$7.99</strong><span>{t("sidebar.premium.month")}<br /><small>$59.99 {t("sidebar.premium.year")}</small></span></div>
+          <div className="plan-card__availability"><Icon name="lock" size={13} /> {t("premium.pricing.pending")}</div>
           <button onClick={() => goTo("preferences")}>{t("sidebar.premium.action")} <Icon name="arrow" size={14} /></button>
-          <small className="plan-card__foot">{t("sidebar.premium.equality")}</small>
+          <small className="plan-card__foot">{t("premium.noCharge")}</small>
         </div>
 
         <div className="privacy-note"><Icon name="lock" size={14} /><span>{t("sidebar.privacy")}</span></div>
@@ -387,8 +483,8 @@ function PersonCard({ person, requested, saved, canMessage, onSave, onConnect, o
   const note = t(`person.note.${person.id}` as TranslationKey);
   return (
     <article className="person-card">
-      <div className="person-card__art"><div className="person-card__halo" /><MaskAvatar theme={person.theme} size="large" /><span className="match-pill"><Icon name="sparkle" size={12} />{person.match}{t("person.match")}</span><button className={`save-button${saved ? " save-button--active" : ""}`} aria-label={saved ? `${t("person.save.remove")} ${person.name}` : `${t("person.save")} ${person.name}`} aria-pressed={saved} onClick={onSave}><Icon name="bookmark" size={16} /></button>{person.online && <span className="online-indicator"><i /> {t("person.online")}</span>}</div>
-      <div className="person-card__body"><div className="person-card__identity"><div><h2>{person.name}<span>, {person.age}</span></h2><p>{pronouns} <span className="identity-dot">·</span> {person.city}, {person.country}</p></div><span className="language-badge">{person.language}</span></div>
+      <div className="person-card__art"><div className="person-card__halo" /><MaskAvatar design={maskDesignForTheme(person.theme)} size="large" /><span className="match-pill"><Icon name="sparkle" size={12} />{person.match}{t("person.match")}</span><button className={`save-button${saved ? " save-button--active" : ""}`} aria-label={saved ? `${t("person.save.remove")} ${person.name}` : `${t("person.save")} ${person.name}`} aria-pressed={saved} onClick={onSave}><Icon name="bookmark" size={16} /></button>{person.online && <span className="online-indicator"><i /> {t("person.online")}</span>}</div>
+      <div className="person-card__body"><div className="person-card__identity"><div><h2>{person.name}<span>, {person.age}</span></h2><small className="public-nickname">@{person.nickname}</small><p>{pronouns} <span className="identity-dot">·</span> {person.city}, {person.country}</p></div><span className="language-badge">{person.language}</span></div>
         <p className="person-card__note">“{note}”</p>
         <div className="person-card__tags">{person.interests.slice(0, 3).map((interest) => <span key={interest}>{t(`interest.${interest}` as TranslationKey)}</span>)}</div>
         <div className="person-card__values"><span>{t("person.values")}</span>{person.values.map((value) => <b key={value}>{t(`value.${value}` as TranslationKey)}</b>)}</div>
@@ -407,14 +503,14 @@ function ConnectionsView({ connected, invitations, onMessage, onDiscover }: { co
       <PageHeading eyebrow={t("connection.eyebrow")} title={t("section.connections")} description={t("connection.description")} />
       <div className="summary-strip"><div><span>{t("connection.summary.connections")}</span><strong>{currentConnections.length.toString().padStart(2, "0")}</strong></div><div><span>{t("connection.summary.invitations")}</span><strong>{sentInvitations.length.toString().padStart(2, "0")}</strong></div><div><span>{t("connection.summary.reveals")}</span><strong>00</strong></div><p><Icon name="lock" size={15} /> {t("connection.mutual")}</p></div>
       <div className="subsection-head"><div><span className="eyebrow eyebrow--small">{t("connection.one")}</span><h2>{t("connection.open")}</h2></div><button className="quiet-link" onClick={onDiscover}>{t("connection.discover")} <Icon name="arrow" size={14} /></button></div>
-      {currentConnections.length ? <div className="connections-grid">{currentConnections.map((person) => <article className="connection-card" key={person.id}><div className={`connection-card__cover connection-card__cover--${person.theme}`}><MaskAvatar theme={person.theme} size="large" /><span className="connection-card__since">{t("connection.badge")}</span></div><div className="connection-card__body"><div><h3>{person.name}, {person.age}</h3><p>{person.city}, {person.country}</p></div><span className="match-pill match-pill--plain"><Icon name="sparkle" size={12} />{person.match}{t("person.match")}</span><p className="connection-card__quote">“{t(`person.note.${person.id}` as TranslationKey)}”</p><button className="button button--dark button--wide" onClick={() => onMessage(person.id)}>{t("connection.continue")} <Icon name="arrow" size={14} /></button></div></article>)}</div> : <EmptyBlock title={t("connection.empty.title")} text={t("connection.empty.body")} action={t("connection.empty.action")} onAction={onDiscover} />}
+      {currentConnections.length ? <div className="connections-grid">{currentConnections.map((person) => <article className="connection-card" key={person.id}><div className={`connection-card__cover connection-card__cover--${person.theme}`}><MaskAvatar design={maskDesignForTheme(person.theme)} size="large" /><span className="connection-card__since">{t("connection.badge")}</span></div><div className="connection-card__body"><div><h3>{person.name}, {person.age}</h3><small className="public-nickname">@{person.nickname}</small><p>{person.city}, {person.country}</p></div><span className="match-pill match-pill--plain"><Icon name="sparkle" size={12} />{person.match}{t("person.match")}</span><p className="connection-card__quote">“{t(`person.note.${person.id}` as TranslationKey)}”</p><button className="button button--dark button--wide" onClick={() => onMessage(person.id)}>{t("connection.continue")} <Icon name="arrow" size={14} /></button></div></article>)}</div> : <EmptyBlock title={t("connection.empty.title")} text={t("connection.empty.body")} action={t("connection.empty.action")} onAction={onDiscover} />}
       <div className="subsection-head subsection-head--later"><div><span className="eyebrow eyebrow--small">{t("connection.pace")}</span><h2>{t("connection.sent")}</h2></div><span className="muted-caption">{t("connection.private")}</span></div>
-      {sentInvitations.length ? <div className="invitation-list">{sentInvitations.map((person) => <div className="invitation-row" key={person.id}><MaskAvatar theme={person.theme} size="small" /><div><strong>{person.name}</strong><span>{person.city}, {person.country}</span></div><span className="invitation-status">{t("connection.pending")}</span></div>)}</div> : <p className="empty-inline">{t("connection.noInvites")}</p>}
+      {sentInvitations.length ? <div className="invitation-list">{sentInvitations.map((person) => <div className="invitation-row" key={person.id}><MaskAvatar design={maskDesignForTheme(person.theme)} size="small" /><div><strong>{person.name}</strong><small className="public-nickname">@{person.nickname}</small><span>{person.city}, {person.country}</span></div><span className="invitation-status">{t("connection.pending")}</span></div>)}</div> : <p className="empty-inline">{t("connection.noInvites")}</p>}
     </div>
   );
 }
 
-function MessagesView({ conversations, activeConversation, currentConversation, matchedPerson, draft, setDraft, onSelect, onSend, onTranslate, onReveal }: {
+function MessagesView({ conversations, activeConversation, currentConversation, matchedPerson, draft, setDraft, onSelect, onSend, onTranslate, onReveal, voiceMessages, musicLinks, onAddVoice, onShareMusic, onDeleteText, onDeleteVoice, onDeleteMusic }: {
   conversations: typeof initialConversations;
   activeConversation: string;
   currentConversation: (typeof initialConversations)[number] | undefined;
@@ -425,8 +521,16 @@ function MessagesView({ conversations, activeConversation, currentConversation, 
   onSend: (event: FormEvent<HTMLFormElement>) => void;
   onTranslate: () => void;
   onReveal: () => void;
+  voiceMessages: VoiceMessage[];
+  musicLinks: SharedMusicLink[];
+  onAddVoice: (blob: Blob, durationSeconds: number) => void;
+  onShareMusic: (url: string) => boolean;
+  onDeleteText: (index: number) => void;
+  onDeleteVoice: (id: string) => void;
+  onDeleteMusic: (id: string) => void;
 }) {
   const { t, locale } = useLocale();
+  const [musicDraft, setMusicDraft] = useState("");
   const demoTranslationCounts: Record<string, number> = { maia: 3, leo: 3, sam: 2 };
   const demoMessage = (conversationId: string, index: number, original: string) => locale === "en" && index < (demoTranslationCounts[conversationId] ?? 0) ? t(`message.demo.${conversationId}.${index}` as TranslationKey) : original;
   const demoPreview = (conversationId: string, original: string, time: string) => locale === "en" && time !== "Ahora" && time !== "Now" ? t(`message.preview.${conversationId}` as TranslationKey) : original;
@@ -435,11 +539,12 @@ function MessagesView({ conversations, activeConversation, currentConversation, 
     <div className="content-wrap messages-page">
       <div className="messages-heading"><div><div className="eyebrow"><span className="eyebrow__line" /> {t("message.eyebrow")}</div><h1>{t("section.messages")}</h1><p>{t("message.description")}</p></div><button className="icon-button messages-help" aria-label={t("message.reveal.action")} onClick={onReveal}><Icon name="lock" size={17} /></button></div>
       <div className="chat-layout">
-        <aside className="conversation-list" aria-label={t("message.list")}><div className="conversation-list__head"><span>{t("message.list")}</span><button aria-label={t("discover.search")} onClick={() => demoNotice(t("message.search.pending"))}><Icon name="search" size={16} /></button></div>{conversations.map((conversation) => <button key={conversation.id} className={`conversation-item${activeConversation === conversation.id ? " conversation-item--active" : ""}`} onClick={() => onSelect(conversation.id)}><span className="conversation-item__avatar"><MaskAvatar theme={conversation.theme} size="regular" />{conversation.online && <i />}</span><span className="conversation-item__copy"><span className="conversation-item__top"><strong>{conversation.name}</strong><small>{demoTime(conversation.time)}</small></span><span className="conversation-item__preview">{demoPreview(conversation.id, conversation.preview, conversation.time)}</span></span>{conversation.unread > 0 && <span className="unread-dot">{conversation.unread}</span>}</button>)}<div className="conversation-list__note"><Icon name="shield" size={15} />{t("message.photo.hidden")}</div></aside>
+        <aside className="conversation-list" aria-label={t("message.list")}><div className="conversation-list__head"><span>{t("message.list")}</span><button aria-label={t("discover.search")} onClick={() => demoNotice(t("message.search.pending"))}><Icon name="search" size={16} /></button></div>{conversations.map((conversation) => <button key={conversation.id} className={`conversation-item${activeConversation === conversation.id ? " conversation-item--active" : ""}`} onClick={() => onSelect(conversation.id)}><span className="conversation-item__avatar"><MaskAvatar design={maskDesignForTheme(conversation.theme)} size="regular" />{conversation.online && <i />}</span><span className="conversation-item__copy"><span className="conversation-item__top"><strong>{conversation.name}</strong><small>{demoTime(conversation.time)}</small></span><span className="conversation-item__nickname">@{conversation.nickname}</span><span className="conversation-item__preview">{demoPreview(conversation.id, conversation.preview, conversation.time)}</span></span>{conversation.unread > 0 && <span className="unread-dot">{conversation.unread}</span>}</button>)}<div className="conversation-list__note"><Icon name="shield" size={15} />{t("message.photo.hidden")}</div></aside>
         <section className="chat-room" aria-label={t("message.conversation.with", { name: currentConversation?.name ?? "" })}>
-          <div className="chat-room__header"><MaskAvatar theme={currentConversation?.theme} size="regular" /><div><strong>{currentConversation?.name}</strong><span><i /> {t("message.mutual", { match: matchedPerson?.match ?? 92 })}</span></div><button className="chat-room__more icon-button" aria-label={t("message.actions.pending")} onClick={() => demoNotice(t("message.actions.pending"))}><Icon name="more" size={19} /></button></div>
+          <div className="chat-room__header"><MaskAvatar theme={currentConversation?.theme} design={currentConversation ? maskDesignForTheme(currentConversation.theme) : undefined} size="regular" /><div><strong>{currentConversation?.name}</strong><small className="public-nickname">@{currentConversation?.nickname}</small><span><i /> {t("message.mutual", { match: matchedPerson?.match ?? 92 })}</span></div><button className="chat-room__more icon-button" aria-label={t("message.actions.pending")} onClick={() => demoNotice(t("message.actions.pending"))}><Icon name="more" size={19} /></button></div>
           <div className="chat-context"><span>✳</span><p><strong>{t("message.context.title")}</strong><small>{t("message.context.body")}</small></p><button aria-label={t("message.affinity.info")} onClick={() => demoNotice(t("message.affinity.info"))}><Icon name="sparkle" size={16} /></button></div>
-          <div className="chat-messages"><div className="chat-day-label"><span /> {t("message.today")} <span /></div>{currentConversation?.messages.map((message, index) => <div className={`chat-bubble-row${message.from === "me" ? " chat-bubble-row--mine" : ""}`} key={`${currentConversation.id}-${index}`}><div className={`chat-bubble chat-bubble--${message.from}`}>{demoMessage(currentConversation.id, index, message.text)}<small>{message.from === "me" ? "10:40" : index === currentConversation.messages.length - 1 ? demoTime(currentConversation.time) : "10:36"}</small></div></div>)}<div className="chat-safety"><Icon name="lock" size={13} /> {t("message.private")}</div></div>
+          <div className="chat-messages"><div className="chat-day-label"><span /> {t("message.today")} <span /></div>{currentConversation?.messages.map((message, index) => <div className={`chat-bubble-row${message.from === "me" ? " chat-bubble-row--mine" : ""}`} key={`${currentConversation.id}-${index}`}><div className={`chat-bubble chat-bubble--${message.from}`}>{demoMessage(currentConversation.id, index, message.text)}<small>{message.from === "me" ? "10:40" : index === currentConversation.messages.length - 1 ? demoTime(currentConversation.time) : "10:36"}</small>{message.from === "me" && <button className="chat-message-delete" type="button" aria-label={t("message.delete")} title={t("message.delete")} onClick={() => onDeleteText(index)}><Icon name="close" size={12} /></button>}</div></div>)}{voiceMessages.filter((message) => message.conversationId === activeConversation).map((message) => <div className="chat-bubble-row chat-bubble-row--mine" key={message.id}><div className="chat-bubble chat-bubble--mine chat-bubble--audio"><audio controls preload="metadata" src={message.url} aria-label={t("voice.preview")} /><small>{t("voice.localMessage", { duration: message.durationSeconds })} · {(message.sizeBytes / 1024).toFixed(0)} KB</small><button className="chat-message-delete" type="button" aria-label={t("message.delete")} title={t("message.delete")} onClick={() => onDeleteVoice(message.id)}><Icon name="close" size={12} /></button></div></div>)}{musicLinks.filter((link) => link.conversationId === activeConversation).map((link) => <div className="chat-bubble-row chat-bubble-row--mine" key={link.id}><div className="music-link-card"><span className="music-link-card__icon"><Icon name="waves" size={18} /></span><span><strong>{t("music.shared", { service: link.service })}</strong><small>{t("music.linkOnly")}</small></span><a href={link.url} target="_blank" rel="noopener noreferrer nofollow" aria-label={t("music.open", { service: link.service })}><Icon name="arrow" size={15} /></a><button type="button" className="music-link-card__delete" aria-label={t("message.delete")} title={t("message.delete")} onClick={() => onDeleteMusic(link.id)}><Icon name="close" size={12} /></button></div></div>)}<div className="chat-safety"><Icon name="lock" size={13} /> {t("message.private")}</div></div>
+          <div className="chat-media-tools"><VoiceRecorder onSend={onAddVoice} /><form className="music-link-composer" onSubmit={(event) => { event.preventDefault(); if (onShareMusic(musicDraft.trim())) setMusicDraft(""); }}><label className="sr-only" htmlFor="music-link">{t("music.placeholder")}</label><input id="music-link" type="url" inputMode="url" autoComplete="off" placeholder={t("music.placeholder")} value={musicDraft} onChange={(event) => setMusicDraft(event.target.value)} /><button type="submit" disabled={!musicDraft.trim()} aria-label={t("music.share")}><Icon name="plus" size={15} /><span>{t("music.share")}</span></button></form><p className="chat-media-tools__note">{t("music.localOnly")}</p></div>
           <form className="chat-composer" onSubmit={onSend}><button type="button" aria-label={t("message.reveal.action")} className="chat-composer__icon" onClick={onReveal}><Icon name="camera" size={18} /></button><input aria-label={t("message.placeholder")} placeholder={t("message.placeholder")} value={draft} onChange={(event) => setDraft(event.target.value)} /><button type="button" aria-label={t("message.translate.pending")} className="chat-composer__icon chat-composer__translate" onClick={onTranslate}><Icon name="translate" size={17} /></button><button className="chat-send" aria-label={t("message.send")} disabled={!draft.trim()}><Icon name="send" size={17} /></button></form>
           <button className="reveal-note" onClick={onReveal}><Icon name="lock" size={13} /> {t("message.reveal.action")} <span>{t("message.reveal.mutual")}</span></button>
         </section>
@@ -448,26 +553,27 @@ function MessagesView({ conversations, activeConversation, currentConversation, 
   );
 }
 
-function AgoraView({ posts, composer, setComposer, onPublish, likedPosts, onLike }: {
+function AgoraView({ posts, composer, setComposer, onPublish, likedPosts, onLike, maskDesign }: {
   posts: AgoraPost[];
   composer: string;
   setComposer: (value: string) => void;
   onPublish: (event: FormEvent<HTMLFormElement>) => void;
   likedPosts: string[];
   onLike: (id: string) => void;
+  maskDesign: VenetianMaskDesign;
 }) {
   const { t, locale } = useLocale();
   return (
     <div className="content-wrap secondary-page agora-page">
       <PageHeading eyebrow={t("agora.eyebrow")} title={t("section.agora")} description={t("agora.description")} />
       <div className="agora-intro"><div className="agora-intro__symbol"><Icon name="waves" size={22} /></div><p><strong>{t("agora.intro.title")}</strong><span>{t("agora.intro.body")}</span></p><span className="agora-intro__count">{t("agora.global")} <b>·</b> 18 {locale === "en" ? "languages" : "idiomas"}</span></div>
-      <form className="thought-composer" onSubmit={onPublish}><MaskAvatar theme="ink" size="regular" /><div className="thought-composer__field"><label htmlFor="thought">{t("agora.question")}</label><textarea id="thought" rows={2} maxLength={320} placeholder={t("agora.placeholder")} value={composer} onChange={(event) => setComposer(event.target.value)} /></div><div className="thought-composer__bottom"><span>{composer.length}/320 · {t("agora.character.hint")}</span><button className="button button--dark" disabled={!composer.trim()}>{t("agora.publish")} <Icon name="arrow" size={14} /></button></div></form>
+      <form className="thought-composer" onSubmit={onPublish}><MaskAvatar design={maskDesign} size="regular" /><div className="thought-composer__field"><label htmlFor="thought">{t("agora.question")}</label><textarea id="thought" rows={2} maxLength={320} placeholder={t("agora.placeholder")} value={composer} onChange={(event) => setComposer(event.target.value)} /></div><div className="thought-composer__bottom"><span>{composer.length}/320 · {t("agora.character.hint")}</span><button className="button button--dark" disabled={!composer.trim()}>{t("agora.publish")} <Icon name="arrow" size={14} /></button></div></form>
       <div className="agora-feed-head"><div><span className="eyebrow eyebrow--small">{t("agora.feed.eyebrow")}</span><h2>{t("agora.feed.title")}</h2></div><button className="feed-sort" onClick={() => window.scrollTo({ top: 0, behavior: "smooth" })}>{t("agora.sort")} <Icon name="chevron" size={13} /></button></div>
       <div className="agora-feed">{posts.map((post) => {
         const topicKey: TranslationKey | undefined = post.id === "post-1" ? "agora.topic.question" : post.id === "post-2" ? "agora.topic.philosophy" : post.id === "post-3" ? "agora.topic.reading" : undefined;
         const textKey: TranslationKey | undefined = post.id === "post-1" ? "agora.post.1" : post.id === "post-2" ? "agora.post.2" : post.id === "post-3" ? "agora.post.3" : undefined;
         const locationKey: TranslationKey | undefined = post.id === "post-1" ? "agora.location.1" : post.id === "post-2" ? "agora.location.2" : post.id === "post-3" ? "agora.location.3" : undefined;
-        return <article className="thought-card" key={post.id}><div className="thought-card__author"><MaskAvatar theme={post.theme} size="small" /><div><strong>{post.author}</strong><span>{locale === "en" && locationKey ? t(locationKey) : post.location}</span></div><button className="thought-card__more" aria-label={`${t("agora.moderation.pending")} · ${post.author}`} onClick={() => demoNotice(t("agora.moderation.pending"))}><Icon name="more" size={17} /></button></div><span className="topic-label"><i />{topicKey ? t(topicKey) : post.topic}</span><p className="thought-card__text">{locale === "en" && textKey ? t(textKey) : post.text}</p><div className="thought-card__actions"><button className={likedPosts.includes(post.id) ? "thought-reaction thought-reaction--active" : "thought-reaction"} aria-pressed={likedPosts.includes(post.id)} onClick={() => onLike(post.id)}><Icon name="heart" size={16} /> {t("agora.like")}</button><button onClick={() => demoNotice(t("agora.threads.pending"))}><Icon name="message" size={16} /> {post.replies} {t("agora.replies")}</button><button className="thought-card__share" aria-label={t("agora.share.pending")} onClick={() => demoNotice(t("agora.share.pending"))}><Icon name="arrow" size={15} /></button></div></article>;
+        return <article className="thought-card" key={post.id}><div className="thought-card__author"><MaskAvatar theme={post.theme} design={post.design ?? maskDesignForTheme(post.theme)} size="small" /><div><strong>{post.author}</strong><small className="public-nickname">{post.nickname}</small><span>{locale === "en" && locationKey ? t(locationKey) : post.location}</span></div><button className="thought-card__more" aria-label={`${t("agora.moderation.pending")} · ${post.author}`} onClick={() => demoNotice(t("agora.moderation.pending"))}><Icon name="more" size={17} /></button></div><span className="topic-label"><i />{topicKey ? t(topicKey) : post.topic}</span><p className="thought-card__text">{locale === "en" && textKey ? t(textKey) : post.text}</p><div className="thought-card__actions"><button className={likedPosts.includes(post.id) ? "thought-reaction thought-reaction--active" : "thought-reaction"} aria-pressed={likedPosts.includes(post.id)} onClick={() => onLike(post.id)}><Icon name="heart" size={16} /> {t("agora.like")}</button><button onClick={() => demoNotice(t("agora.threads.pending"))}><Icon name="message" size={16} /> {post.replies} {t("agora.replies")}</button><button className="thought-card__share" aria-label={t("agora.share.pending")} onClick={() => demoNotice(t("agora.share.pending"))}><Icon name="arrow" size={15} /></button></div></article>;
       })}</div>
     </div>
   );
@@ -509,7 +615,7 @@ function PreferencesView({ showOnline, setShowOnline, openToEveryone, setOpenToE
           <ToggleRow title={t("preferences.discover")} description={t("preferences.discover.body")} value={openToEveryone} onChange={setOpenToEveryone} />
         </PreferenceGroup>
         <button className="button button--dark preferences-save" onClick={() => demoNotice(t("toast.preferences.saved"))}>{t("preferences.save")} <Icon name="check" size={15} /></button>
-      </div><aside className="preferences-side"><div className="premium-feature"><span className="premium-feature__icon"><Icon name="sparkle" size={20} /></span><span className="eyebrow eyebrow--small">{t("premium.eyebrow")}</span><h3>{t("premium.title")}</h3><p>{t("premium.body")}</p><div className="premium-feature__price"><strong>$7.99</strong><span>{t("premium.month")}<br /><small>{t("premium.year")}</small></span></div><button className="button button--dark button--wide" onClick={onPremium}>{t("premium.action")} <Icon name="arrow" size={14} /></button><small>{t("premium.equality")}</small></div><div className="preference-promise"><Icon name="shield" size={17} /><p><strong>{t("preferences.inclusive.title")}</strong><span>{t("preferences.inclusive.body")}</span></p></div></aside></div>
+      </div><aside className="preferences-side"><div className="premium-feature"><span className="premium-feature__icon"><Icon name="sparkle" size={20} /></span><span className="eyebrow eyebrow--small">{t("premium.eyebrow")}</span><h3>{t("premium.title")}</h3><p>{t("premium.body")}</p><div className="premium-feature__availability"><Icon name="lock" size={14} /> {t("premium.pricing.pending")}</div><button className="button button--dark button--wide" onClick={onPremium}>{t("premium.action")} <Icon name="arrow" size={14} /></button><small>{t("premium.noCharge")}</small></div><div className="preference-promise"><Icon name="shield" size={17} /><p><strong>{t("preferences.inclusive.title")}</strong><span>{t("preferences.inclusive.body")}</span></p></div></aside></div>
     </div>
   );
 }
@@ -539,14 +645,13 @@ function SettingsView({ privacyMode, setPrivacyMode, onAction }: { privacyMode: 
   );
 }
 
-function ProfileView({ theme, setTheme, onSave, onEdit }: { theme: MaskTheme; setTheme: (value: MaskTheme) => void; onSave: () => void; onEdit: () => void }) {
+function ProfileView({ design, history, setDesign, onSave, onEdit }: { design: VenetianMaskDesign; history: MaskVersion[]; setDesign: (value: VenetianMaskDesign) => void; onSave: () => void; onEdit: () => void }) {
   const { t, locale } = useLocale();
-  const themes: MaskTheme[] = ["ink", "sage", "violet", "sand", "blue", "rose"];
   return (
     <div className="content-wrap secondary-page profile-page">
       <PageHeading eyebrow={t("profile.eyebrow")} title={t("nav.profile")} description={t("profile.description")} />
-      <div className="profile-layout"><section className="profile-card"><div className="profile-card__cover"><span className="eyebrow eyebrow--small">{t("profile.presence")}</span><span className="profile-card__public"><i /> {t("profile.visible")}</span></div><div className="profile-card__main"><MaskAvatar theme={theme} size="hero" /><div><h2>Alex Rivera <span>· 30</span></h2><p>San José, Costa Rica <span>·</span> ES · EN</p><div className="profile-pronouns"><span>{locale === "en" ? "they · them" : "elle · they"}</span><span>{t("sidebar.demo")}</span></div></div><button className="profile-edit-button" onClick={onEdit}><Icon name="sliders" size={15} /> {t("profile.edit")}</button></div><div className="profile-card__content"><div className="profile-field"><span className="eyebrow eyebrow--small">{t("profile.about")}</span><p>{t("profile.bio")}</p></div><div className="profile-field"><span className="eyebrow eyebrow--small">{t("profile.interests")}</span><div className="profile-tags">{["Filosofía", "Naturaleza", "Cine", "Conversaciones largas", "Café"].map((interest) => <span key={interest}>{interest === "Conversaciones largas" ? (locale === "en" ? "Long conversations" : interest) : t(`interest.${interest}` as TranslationKey)}</span>)}</div></div><div className="profile-field"><span className="eyebrow eyebrow--small">{t("profile.values")}</span><div className="profile-tags profile-tags--value">{["Curiosidad", "Empatía"].map((value) => <span key={value}><Icon name="sparkle" size={12} />{t(`value.${value}` as TranslationKey)}</span>)}</div></div><div className="profile-field profile-field--photo"><span className="photo-lock"><Icon name="lock" size={16} /></span><div><strong>{t("profile.photo.title")}</strong><p>{t("profile.photo.body")}</p></div></div></div></section>
-      <aside className="mask-customizer"><div className="mask-customizer__preview"><div className="preview-orbit preview-orbit--one"/><div className="preview-orbit preview-orbit--two"/><MaskAvatar theme={theme} size="hero" /></div><span className="eyebrow eyebrow--small">{t("profile.mask")}</span><h3>{t("profile.mask.title")}</h3><p>{t("profile.mask.body")}</p><div className="mask-swatches" aria-label={t("profile.mask")}>{themes.map((option) => <button className={`mask-swatch mask-swatch--${option}${theme === option ? " mask-swatch--selected" : ""}`} key={option} aria-label={`${t("profile.mask")} ${option}`} aria-pressed={theme === option} onClick={() => setTheme(option)}><span /></button>)}</div><button className="button button--dark button--wide" onClick={onSave}>{t("profile.mask.save")} <Icon name="check" size={15} /></button><small><Icon name="lock" size={12} /> {t("profile.mask.privacy")}</small></aside></div>
+      <div className="profile-layout"><section className="profile-card"><div className="profile-card__cover"><span className="eyebrow eyebrow--small">{t("profile.presence")}</span><span className="profile-card__public"><i /> {t("profile.visible")}</span></div><div className="profile-card__main"><MaskAvatar design={design} size="hero" /><div><h2>Alex Rivera <span>· 30</span></h2><small className="public-nickname">@alex.rivera</small><p>San José, Costa Rica <span>·</span> ES · EN</p><div className="profile-pronouns"><span>{locale === "en" ? "they · them" : "elle · they"}</span><span>{t("sidebar.demo")}</span></div></div><button className="profile-edit-button" onClick={onEdit}><Icon name="sliders" size={15} /> {t("profile.edit")}</button></div><div className="profile-card__content"><div className="profile-field"><span className="eyebrow eyebrow--small">{t("profile.about")}</span><p>{t("profile.bio")}</p></div><div className="profile-field"><span className="eyebrow eyebrow--small">{t("profile.interests")}</span><div className="profile-tags">{["Filosofía", "Naturaleza", "Cine", "Conversaciones largas", "Café"].map((interest) => <span key={interest}>{interest === "Conversaciones largas" ? (locale === "en" ? "Long conversations" : interest) : t(`interest.${interest}` as TranslationKey)}</span>)}</div></div><div className="profile-field"><span className="eyebrow eyebrow--small">{t("profile.values")}</span><div className="profile-tags profile-tags--value">{["Curiosidad", "Empatía"].map((value) => <span key={value}><Icon name="sparkle" size={12} />{t(`value.${value}` as TranslationKey)}</span>)}</div></div><div className="profile-field profile-field--photo"><span className="photo-lock"><Icon name="lock" size={16} /></span><div><strong>{t("profile.photo.title")}</strong><p>{t("profile.photo.body")}</p></div></div></div></section>
+      <MaskAtelier design={design} history={history} onChange={setDesign} onSave={onSave} /></div>
     </div>
   );
 }

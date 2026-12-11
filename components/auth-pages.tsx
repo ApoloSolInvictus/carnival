@@ -3,9 +3,10 @@
 import Link from "next/link";
 import { useState, type FormEvent } from "react";
 import { BrandMark, Icon, MaskAvatar } from "@/components/visuals";
+import { MaskAtelier } from "@/components/mask-atelier";
 import { LanguageSwitcher } from "@/components/language-switcher";
 import { useLocale } from "@/components/locale-provider";
-import type { MaskTheme } from "@/lib/demo-data";
+import { defaultMaskDesign, type VenetianMaskDesign } from "@/lib/mask-design";
 
 type Provider = "Google" | "Apple";
 
@@ -64,7 +65,7 @@ export function AuthPage({ mode }: { mode: "login" | "register" }) {
 export function RegisterPage() {
   const { t, locale, preference, setPreference } = useLocale();
   const [plan, setPlan] = useState<"free" | "premium">("free");
-  const [mask, setMask] = useState<MaskTheme>("sage");
+  const [mask, setMask] = useState<VenetianMaskDesign>(defaultMaskDesign);
   const [selectedInterests, setSelectedInterests] = useState<string[]>([]);
   const [notice, setNotice] = useState("");
 
@@ -74,8 +75,6 @@ export function RegisterPage() {
     ["Historia", "interest.history"], ["Bienestar", "interest.mindfulness"], ["Música", "interest.Música"],
     ["Naturaleza", "interest.Naturaleza"], ["Cine", "interest.Cine"], ["Poesía", "interest.Poesía"],
   ] as const;
-  const masks: MaskTheme[] = ["sage", "violet", "sand", "blue", "rose", "ink"];
-
   function toggleInterest(interest: string) {
     setSelectedInterests((current) => current.includes(interest) ? current.filter((item) => item !== interest) : [...current, interest]);
   }
@@ -118,7 +117,7 @@ export function RegisterPage() {
               <label>{t("register.language")}<select value={preference} onChange={(event) => setPreference(event.target.value as "auto" | "es" | "en")}><option value="auto">{t("language.auto")}</option><option value="es">{t("language.es")}</option><option value="en">{t("language.en")}</option></select></label>
             </div>
             <div className="register-interests"><div className="register-label-row"><strong>{t("register.interests")}</strong><small>{t("register.interests.hint")}</small></div><div className="interest-picker">{interests.map(([value, key]) => <button key={value} type="button" className={`interest-choice${selectedInterests.includes(value) ? " interest-choice--selected" : ""}`} aria-pressed={selectedInterests.includes(value)} onClick={() => toggleInterest(value)}><span>{selectedInterests.includes(value) && <Icon name="check" size={11} />}</span>{t(key)}</button>)}</div></div>
-            <div className="register-mask"><div className="register-label-row"><strong>{t("register.mask")}</strong><small>{t("register.mask.hint")}</small></div><div className="register-mask-options">{masks.map((theme) => <button type="button" key={theme} className={`register-mask-option${mask === theme ? " register-mask-option--selected" : ""}`} aria-label={`${t("register.mask")} ${theme}`} aria-pressed={mask === theme} onClick={() => setMask(theme)}><MaskAvatar theme={theme} size="small" /></button>)}</div></div>
+            <div className="register-mask"><div className="register-label-row"><strong>{t("register.mask")}</strong><small>{t("register.mask.hint")}</small></div><MaskAtelier design={mask} onChange={setMask} compact /></div>
           </section>
 
           <section className="register-section register-section--plans">

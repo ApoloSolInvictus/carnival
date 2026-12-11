@@ -3,6 +3,7 @@ export type MaskTheme = "sage" | "violet" | "sand" | "blue" | "rose" | "ink";
 export type Person = {
   id: string;
   name: string;
+  nickname: string;
   age: number;
   pronouns: string;
   city: string;
@@ -20,6 +21,7 @@ export const people: Person[] = [
   {
     id: "maia",
     name: "Maia",
+    nickname: "maia.escucha",
     age: 29,
     pronouns: "ella · she",
     city: "San José",
@@ -35,6 +37,7 @@ export const people: Person[] = [
   {
     id: "leo",
     name: "Leo",
+    nickname: "leo.entrelineas",
     age: 31,
     pronouns: "él · he",
     city: "Lisboa",
@@ -49,6 +52,7 @@ export const people: Person[] = [
   {
     id: "sam",
     name: "Sam",
+    nickname: "sam.pregunta",
     age: 27,
     pronouns: "elle · they",
     city: "Ciudad de México",
@@ -64,6 +68,7 @@ export const people: Person[] = [
   {
     id: "ines",
     name: "Inés",
+    nickname: "ines.sobremesa",
     age: 34,
     pronouns: "ella · she",
     city: "Montevideo",
@@ -78,6 +83,7 @@ export const people: Person[] = [
   {
     id: "noor",
     name: "Noor",
+    nickname: "noor.barrios",
     age: 30,
     pronouns: "elle · they",
     city: "Ámsterdam",
@@ -93,6 +99,7 @@ export const people: Person[] = [
   {
     id: "ari",
     name: "Ari",
+    nickname: "ari.cotidiano",
     age: 28,
     pronouns: "él · they",
     city: "Seúl",
@@ -110,6 +117,7 @@ export const initialConversations = [
   {
     id: "maia",
     name: "Maia",
+    nickname: "maia.escucha",
     theme: "sage" as const,
     preview: "Me quedé pensando en lo que dijiste…",
     time: "10:42",
@@ -124,6 +132,7 @@ export const initialConversations = [
   {
     id: "leo",
     name: "Leo",
+    nickname: "leo.entrelineas",
     theme: "violet" as const,
     preview: "Esa canción sí se siente como volver a casa.",
     time: "Ayer",
@@ -138,6 +147,7 @@ export const initialConversations = [
   {
     id: "sam",
     name: "Sam",
+    nickname: "sam.pregunta",
     theme: "sand" as const,
     preview: "Te comparto el ensayo que te mencioné.",
     time: "Mar",
@@ -154,6 +164,7 @@ export const agoraPosts = [
   {
     id: "post-1",
     author: "Inés",
+    nickname: "@ines.sobremesa",
     theme: "rose" as const,
     location: "Montevideo · hace 18 min",
     topic: "PREGUNTA ABIERTA",
@@ -163,6 +174,7 @@ export const agoraPosts = [
   {
     id: "post-2",
     author: "Noor",
+    nickname: "@noor.barrios",
     theme: "blue" as const,
     location: "Ámsterdam · hace 1 h",
     topic: "FILOSOFÍA COTIDIANA",
@@ -172,6 +184,7 @@ export const agoraPosts = [
   {
     id: "post-3",
     author: "Ari",
+    nickname: "@ari.cotidiano",
     theme: "ink" as const,
     location: "Seúl · hace 3 h",
     topic: "LO QUE ESTAMOS LEYENDO",
