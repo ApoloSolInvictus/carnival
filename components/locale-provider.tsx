@@ -19,7 +19,7 @@ export function LocaleProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     const stored = window.localStorage.getItem(storageKey);
-    const saved: LocalePreference = stored === "es" || stored === "en" ? stored : "auto";
+    const saved: LocalePreference = stored === "es" || stored === "en" || stored === "it" ? stored : "auto";
     const detected = resolveLocale(window.navigator.languages?.[0] || window.navigator.language);
     setPreferenceState(saved);
     setLocale(saved === "auto" ? detected : saved);

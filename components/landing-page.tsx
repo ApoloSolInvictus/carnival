@@ -1,18 +1,25 @@
 "use client";
 
+import Image from "next/image";
 import Link from "next/link";
-import { BrandMark, Icon, MaskAvatar, type IconName } from "@/components/visuals";
+import { BrandMark, Icon, type IconName } from "@/components/visuals";
 import { LanguageSwitcher } from "@/components/language-switcher";
 import { useLocale } from "@/components/locale-provider";
 import type { TranslationKey } from "@/lib/i18n";
 
-const features: ReadonlyArray<{ id: string; title: TranslationKey; body: TranslationKey; icon: IconName; accent: string }> = [
-  { id: "discover", title: "landing.discover.title", body: "landing.discover.body", icon: "compass", accent: "sage" },
-  { id: "agora", title: "landing.agora.title", body: "landing.agora.body", icon: "waves", accent: "sand" },
-  { id: "conversations", title: "landing.conversations.title", body: "landing.conversations.body", icon: "message", accent: "violet" },
-  { id: "masks", title: "landing.masks.title", body: "landing.masks.body", icon: "smile", accent: "rose" },
-  { id: "reveal", title: "landing.reveal.title", body: "landing.reveal.body", icon: "lock", accent: "ink" },
+const features: ReadonlyArray<{ id: string; title: TranslationKey; body: TranslationKey; icon: IconName }> = [
+  { id: "discover", title: "landing.discover.title", body: "landing.discover.body", icon: "compass" },
+  { id: "agora", title: "landing.agora.title", body: "landing.agora.body", icon: "waves" },
+  { id: "conversations", title: "landing.conversations.title", body: "landing.conversations.body", icon: "message" },
+  { id: "masks", title: "landing.masks.title", body: "landing.masks.body", icon: "smile" },
+  { id: "reveal", title: "landing.reveal.title", body: "landing.reveal.body", icon: "lock" },
 ];
+
+const masks = [
+  { src: "/images/masks/ivory-gold.png", tone: "ivory", title: "landing.venice.mask.ivory", alt: "landing.venice.mask.ivory.alt", detail: "landing.venice.mask.ivory.detail" },
+  { src: "/images/masks/burgundy-gold.png", tone: "burgundy", title: "landing.venice.mask.burgundy", alt: "landing.venice.mask.burgundy.alt", detail: "landing.venice.mask.burgundy.detail" },
+  { src: "/images/masks/emerald-gold.png", tone: "emerald", title: "landing.venice.mask.emerald", alt: "landing.venice.mask.emerald.alt", detail: "landing.venice.mask.emerald.detail" },
+] as const satisfies ReadonlyArray<{ src: string; tone: string; title: TranslationKey; alt: TranslationKey; detail: TranslationKey }>;
 
 export default function LandingPage() {
   const { t } = useLocale();
@@ -26,8 +33,8 @@ export default function LandingPage() {
         </Link>
         <nav className="landing-nav" aria-label={t("landing.nav.purpose")}>
           <a href="#idea">{t("landing.nav.purpose")}</a>
-          <a href="#encuentros">{t("landing.nav.discover")}</a>
-          <a href="#agora">{t("landing.nav.agora")}</a>
+          <a href="#atelier">{t("landing.nav.discover")}</a>
+          <a href="#encuentros">{t("landing.nav.agora")}</a>
         </nav>
         <div className="landing-header__actions">
           <LanguageSwitcher compact />
@@ -38,29 +45,53 @@ export default function LandingPage() {
 
       <section className="landing-hero" aria-labelledby="landing-title">
         <div className="landing-hero__copy">
-          <div className="eyebrow"><span className="eyebrow__line" />{t("landing.hero.eyebrow")}</div>
-          <h1 id="landing-title">{t("landing.hero.title")}</h1>
-          <p>{t("landing.hero.body")}</p>
+          <div className="eyebrow"><span className="eyebrow__line" />{t("landing.venice.hero.kicker")}</div>
+          <h1 id="landing-title">{t("landing.venice.hero.title")}</h1>
+          <p>{t("landing.venice.hero.body")}</p>
           <div className="landing-hero__actions">
-            <Link className="button button--dark landing-primary" href="/register">{t("landing.hero.cta")} <Icon name="arrow" size={16} /></Link>
-            <Link className="landing-secondary" href="/app">{t("landing.hero.secondary")} <Icon name="chevron" size={14} /></Link>
+            <Link className="button button--dark landing-primary" href="/register">{t("landing.venice.hero.primary")} <Icon name="arrow" size={16} /></Link>
           </div>
-          <div className="landing-hero__foot"><span className="landing-hero__seal"><BrandMark /></span><span>{t("landing.hero.stat")}</span></div>
+          <div className="landing-plan-links">
+            <Link href="/register#planes">{t("landing.venice.hero.free")}</Link>
+            <span aria-hidden="true">·</span>
+            <Link href="/register#planes">{t("landing.venice.hero.premium")}</Link>
+          </div>
+          <div className="landing-hero__foot"><span className="landing-hero__seal"><BrandMark /></span><span>{t("landing.venice.hero.promise")}</span></div>
         </div>
 
-        <div className="landing-art" aria-hidden="true">
-          <div className="landing-art__halo landing-art__halo--outer" />
-          <div className="landing-art__halo landing-art__halo--inner" />
-          <div className="landing-art__orbit"><span /><span /><span /></div>
-          <div className="landing-art__mask"><MaskAvatar theme="violet" size="hero" /></div>
-          <div className="landing-art__card landing-art__card--top"><span className="art-kicker">{t("landing.art.kicker")}</span><p>{t("landing.art.question")}</p><span className="art-card__line" /></div>
-          <div className="landing-art__card landing-art__card--bottom"><span className="art-dot" /><span>{t("landing.art.caption")}</span><Icon name="sparkle" size={15} /></div>
-          <span className="landing-art__wordmark">{t("landing.hero.note")}</span>
-        </div>
+        <section className="landing-showcase" id="atelier" aria-labelledby="mask-gallery-title">
+          <div className="landing-showcase__heading">
+            <span className="landing-showcase__eyebrow">{t("landing.venice.gallery.kicker")}</span>
+            <h2 id="mask-gallery-title">{t("landing.venice.gallery.title")}</h2>
+          </div>
+          <div className="landing-mask-gallery" role="list" aria-label={t("landing.venice.gallery.label")} tabIndex={0}>
+            {masks.map((mask, index) => (
+              <article className={`landing-mask-card landing-mask-card--${mask.tone}`} role="listitem" key={mask.src}>
+                <div className="landing-mask-card__image">
+                  <Image
+                    src={mask.src}
+                    alt={t(mask.alt)}
+                    fill
+                    sizes="(max-width: 700px) 72vw, (max-width: 1000px) 30vw, 19vw"
+                    priority={index === 0}
+                    quality={82}
+                    style={{ objectFit: "cover" }}
+                  />
+                  <span className="landing-mask-card__index">0{index + 1}</span>
+                </div>
+                <div className="landing-mask-card__caption">
+                  <span className="landing-mask-card__tone" aria-hidden="true" />
+                  <div><h3>{t(mask.title)}</h3><p>{t(mask.detail)}</p></div>
+                </div>
+              </article>
+            ))}
+          </div>
+          <p className="landing-showcase__note"><Icon name="sparkle" size={13} />{t("landing.venice.gallery.note")}</p>
+        </section>
       </section>
 
       <div className="landing-marquee" aria-label={t("landing.mission.eyebrow")}>
-        <span>{t("landing.marquee.ideas")}</span><i>✳</i><span>{t("landing.marquee.values")}</span><i>✳</i><span>{t("landing.marquee.listening")}</span><i>✳</i><span>{t("landing.marquee.curiosity")}</span><i>✳</i><span>{t("landing.marquee.ideas")}</span><i>✳</i><span>{t("landing.marquee.values")}</span>
+        <span>{t("landing.marquee.ideas")}</span><i aria-hidden="true">✳</i><span>{t("landing.marquee.values")}</span><i aria-hidden="true">✳</i><span>{t("landing.marquee.listening")}</span><i aria-hidden="true">✳</i><span>{t("landing.marquee.curiosity")}</span>
       </div>
 
       <section className="landing-mission" id="idea">
@@ -71,14 +102,17 @@ export default function LandingPage() {
           <p>{t("landing.mission.body")}</p>
           <div className="landing-mission__note"><Icon name="sparkle" size={16} /><span>{t("landing.mission.note")}</span></div>
         </div>
-        <div className="landing-mission__quote"><span>“</span><blockquote>{t("landing.values.quote")}</blockquote><div><i /> {t("landing.principle")}</div></div>
+        <div className="landing-mission__quote"><span aria-hidden="true">“</span><blockquote>{t("landing.values.quote")}</blockquote><div><i />{t("landing.principle")}</div></div>
       </section>
 
       <section className="landing-features" id="encuentros">
-        <div className="landing-section-heading"><div><div className="eyebrow"><span className="eyebrow__line" />{t("landing.features.eyebrow")}</div><h2>{t("landing.features.title")}</h2></div><Link href="/app" className="landing-text-link">{t("landing.hero.secondary")} <Icon name="arrow" size={15} /></Link></div>
+        <div className="landing-section-heading">
+          <div><div className="eyebrow"><span className="eyebrow__line" />{t("landing.features.eyebrow")}</div><h2>{t("landing.features.title")}</h2></div>
+          <Link href="/app" className="landing-text-link">{t("landing.hero.secondary")} <Icon name="arrow" size={15} /></Link>
+        </div>
         <div className="landing-feature-grid">
           {features.map((feature, index) => (
-            <article className={`landing-feature landing-feature--${feature.accent}`} id={feature.id === "agora" ? "agora" : undefined} key={feature.id}>
+            <article className="landing-feature" id={feature.id === "agora" ? "agora" : undefined} key={feature.id}>
               <div className="landing-feature__top"><span className="landing-feature__icon"><Icon name={feature.icon} size={19} /></span><span>0{index + 1}</span></div>
               <h3>{t(feature.title)}</h3>
               <p>{t(feature.body)}</p>
@@ -88,15 +122,15 @@ export default function LandingPage() {
       </section>
 
       <section className="landing-values">
-        <div className="landing-values__art" aria-hidden="true"><span className="values-orbit values-orbit--one" /><span className="values-orbit values-orbit--two" /><MaskAvatar theme="sage" size="hero" /><span className="values-seal"><Icon name="lock" size={17} /></span></div>
+        <div className="landing-values__art" aria-hidden="true"><span className="values-orbit values-orbit--one" /><span className="values-orbit values-orbit--two" /><BrandMark /><span className="values-seal"><Icon name="lock" size={17} /></span></div>
         <div className="landing-values__copy"><div className="eyebrow"><span className="eyebrow__line" />{t("landing.values.eyebrow")}</div><h2>{t("landing.values.title")}</h2><p>{t("landing.values.body")}</p><div className="landing-values__tags"><span><Icon name="shield" size={14} /> {t("landing.footer.privacy")}</span><span><Icon name="users" size={14} /> {t("landing.discover.title")}</span></div></div>
       </section>
 
       <section className="landing-cta">
         <div className="landing-cta__ornament" aria-hidden="true"><span /><span /><span /><span /></div>
-        <div className="eyebrow"><span className="eyebrow__line" />WHERE MINDS MEET</div>
+        <div className="eyebrow"><span className="eyebrow__line" />{t("landing.venice.hero.note")}</div>
         <h2>{t("landing.cta.title")}</h2><p>{t("landing.cta.body")}</p>
-        <Link className="button button--dark landing-primary" href="/register">{t("landing.cta.button")} <Icon name="arrow" size={16} /></Link>
+        <Link className="button button--dark landing-primary" href="/register">{t("landing.venice.hero.primary")} <Icon name="arrow" size={16} /></Link>
       </section>
 
       <footer className="landing-footer">
