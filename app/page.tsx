@@ -1,5 +1,5 @@
-import CarnivalApp from "@/components/carnival-app";
+import LandingPage from "@/components/landing-page";
 
 export default function Home() {
-  return <CarnivalApp />;
+  return <LandingPage />;
 }

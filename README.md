@@ -1,37 +1,40 @@
 # CARNIVAL — Where Minds Meet
 
-Primera fase: prototipo responsive de interfaz y navegación, con perfiles y conversaciones de demostración. No conecta autenticación, IA, traducción, mensajería, pagos ni almacenamiento real.
+Carnival is a responsive social experience centered on intellectual and emotional affinity. People meet through ideas and values first; masks keep visual identity private until both people choose to reveal it.
 
-## Arquitectura propuesta
+## Phase 2 routes
 
-- **Web:** Next.js App Router y TypeScript. Vercel detecta Next.js desde `package.json` y configura el build de forma automática.
-- **Interfaz:** componentes accesibles y estilos CSS propios. Las pantallas consumen datos demo desde `lib/demo-data.ts`; esa capa se reemplazará por servicios tipados cuando exista backend.
-- **Backend futuro:** Route Handlers de Next.js para afinidad y traducción asistidas por IA, conexiones mutuas, conversaciones y moderación. Las claves y credenciales permanecerán en el servidor y se configurarán como variables privadas en Vercel.
-- **Identidad y datos:** integrar autenticación por Apple, Google y correo junto con una base de datos relacional con políticas de acceso por usuario. Verificación privada de identidad y fotos requerirán almacenamiento privado y autorización mutua antes de revelar contenido.
-- **Pagos:** proveedor de suscripciones con webhooks verificados en servidor. Free y Premium conservan el mismo precio sin importar género.
-- **Móvil:** mantener la lógica y los contratos de dominio fuera de la interfaz para reutilizarlos más adelante en una app móvil.
+- `/` — public landing page and product introduction.
+- `/login` — email form and Google/Apple buttons marked as pending provider credentials. Submitting does not create a session.
+- `/register` — profile onboarding prototype with name, nickname, country, language, interests, mask, and Free/Premium selection. It does not persist an account or activate payments.
+- `/app` — the original interactive Carnival demo, including discovery, connections, messages, Agora, preferences, settings, and profile.
 
-## Estructura
+The app uses demo data. Authentication, unique nickname enforcement, storage, matching/AI, private messaging, identity verification, photo reveal, automatic message translation, moderation services, and billing still require backend providers and secure server-side integration. The language selector translates interface copy in Spanish and English. It does not translate user-generated content.
 
-```text
-app/                 Rutas, layout global y estilos
-components/           Interfaz interactiva del prototipo
-lib/                  Tipos y datos de demostración
-docs/                 Contratos y fases futuras
+## Stack and structure
+
+- **Web:** Next.js App Router, React, TypeScript, and CSS modules/styles in the app.
+- **UI:** `components/` contains responsive interface components. `lib/demo-data.ts` contains prototype data; `lib/i18n.ts` contains typed Spanish and English interface strings and locale resolution.
+- **Routes:** `app/` contains the landing, app, login, and registration pages.
+- **OAuth setup:** See [`docs/oauth-setup.md`](docs/oauth-setup.md) for the future Google/Apple provider configuration and callback URLs.
+
+Vercel detects Next.js and uses `npm run build`. No environment variables are needed for the current prototype. Never commit provider secrets.
+
+## Run locally
+
+Requires Node.js 20.9 or later.
+
+```bash
+npm install
+npm run dev
 ```
 
-## Fases de desarrollo
+Open `http://localhost:3000`.
 
-1. **Diseño y navegación:** shell responsive, descubrimiento, perfiles con máscaras, conexiones, mensajes demo, Ágora, preferencias y configuración.
-2. **Identidad y backend:** modelo de perfil, preferencias, autenticación y persistencia con controles de acceso.
-3. **Conexiones y comunicación:** afinidad explicable sin diagnósticos, aceptación mutua, chat y traducción bajo demanda.
-4. **Confianza y privacidad:** bloqueo, denuncias, moderación, verificación privada e intercambio de fotos con permiso mutuo.
-5. **Monetización y lanzamiento:** suscripciones, pruebas de seguridad, accesibilidad, observabilidad y preparación móvil.
+## Development phases
 
-## Desarrollo local
-
-Se requiere Node.js 20.9 o posterior. Tras aprobar la instalación de dependencias, ejecutar `npm install`, `npm run dev` y abrir `http://localhost:3000`.
-
-## Despliegue en Vercel
-
-Importar este repositorio en Vercel y conservar el preset **Next.js** y el comando de build `npm run build`. Las variables de servicios se añadirán al proyecto de Vercel al implementar esas integraciones; no hay secretos ni llamadas reales en esta fase. Los precios de demostración son USD 7.99 al mes y USD 59.99 al año.
+1. **Design and navigation:** completed responsive demo, public landing, authentication/onboarding screens, and interface localization.
+2. **Identity and backend:** implement provider-backed authentication, profile persistence, unique nickname checks, and access controls.
+3. **Connections and communication:** mutual acceptance, secure chat, explainable affinity assistance, and translation through a configured service.
+4. **Trust and privacy:** blocking, reports, moderation, private identity verification, and mutually authorized photo sharing.
+5. **Monetization and launch:** define and configure plan terms, billing, webhooks, security review, observability, and mobile readiness.
