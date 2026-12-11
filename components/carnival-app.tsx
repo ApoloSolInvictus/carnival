@@ -6,6 +6,16 @@ import { BrandMark, Icon, type IconName, MaskAvatar } from "@/components/visuals
 
 type Section = "discover" | "connections" | "messages" | "agora" | "preferences" | "settings" | "profile";
 
+type AgoraPost = {
+  id: string;
+  author: string;
+  theme: MaskTheme;
+  location: string;
+  topic: string;
+  text: string;
+  replies: number;
+};
+
 function demoNotice(message: string) {
   window.dispatchEvent(new CustomEvent("carnival:notice", { detail: message }));
 }
@@ -41,7 +51,7 @@ export default function CarnivalApp() {
   const [toast, setToast] = useState("");
   const [composer, setComposer] = useState("");
   const [messageDraft, setMessageDraft] = useState("");
-  const [posts, setPosts] = useState(agoraPosts);
+  const [posts, setPosts] = useState<AgoraPost[]>(agoraPosts);
   const [likedPosts, setLikedPosts] = useState<string[]>([]);
   const [maskTheme, setMaskTheme] = useState<MaskTheme>("ink");
   const [showOnline, setShowOnline] = useState(true);
@@ -418,7 +428,7 @@ function MessagesView({ conversations, activeConversation, currentConversation, 
 }
 
 function AgoraView({ posts, composer, setComposer, onPublish, likedPosts, onLike }: {
-  posts: typeof agoraPosts;
+  posts: AgoraPost[];
   composer: string;
   setComposer: (value: string) => void;
   onPublish: (event: FormEvent<HTMLFormElement>) => void;
