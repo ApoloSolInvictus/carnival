@@ -27,7 +27,7 @@ export function AuthPage({ mode }: { mode: "login" | "register" }) {
   return (
     <main className="auth-shell">
       <section className="auth-aside" aria-label="Carnival">
-        <Link className="brand auth-brand" href="/"><span className="brand__symbol"><BrandMark light /></span><span className="brand__text"><strong>CARNIVAL</strong><small>{t("brand.tagline")}</small></span></Link>
+        <Link className="brand auth-brand" href="/"><span className="brand__symbol"><BrandMark light priority /></span><span className="brand__text"><strong>CARNIVAL</strong><small>{t("brand.tagline")}</small></span></Link>
         <div className="auth-aside__center"><div className="auth-aside__orbit"><span /><span /><MaskAvatar theme="violet" size="hero" /></div><div className="eyebrow eyebrow--light"><span className="eyebrow__line" />WHERE MINDS MEET</div><p>{t(isLogin ? "login.safety" : "register.safety")}</p></div>
         <Link className="auth-aside__back" href="/"><Icon name="arrow" size={14} /> {t("auth.back")}</Link>
       </section>
@@ -91,7 +91,7 @@ export function RegisterPage() {
   return (
     <main className="register-shell">
       <header className="register-header">
-        <Link className="brand" href="/"><span className="brand__symbol"><BrandMark /></span><span className="brand__text"><strong>CARNIVAL</strong><small>{t("brand.tagline")}</small></span></Link>
+        <Link className="brand" href="/"><span className="brand__symbol"><BrandMark priority /></span><span className="brand__text"><strong>CARNIVAL</strong><small>{t("brand.tagline")}</small></span></Link>
         <div className="register-header__right"><LanguageSwitcher compact /><span>{t("auth.has.account")}</span><Link href="/login">{t("auth.login.link")}</Link></div>
       </header>
       <div className="register-progress"><div /><div /><div /></div>

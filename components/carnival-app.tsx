@@ -244,7 +244,7 @@ export default function CarnivalApp() {
       />
         <aside className={`sidebar${mobileMenuOpen ? " sidebar--open" : ""}`} aria-label={t("sidebar.personal")}>
         <a className="brand" href="#inicio" onClick={(event) => { event.preventDefault(); goTo("discover"); }}>
-          <span className="brand__symbol"><BrandMark /></span>
+          <span className="brand__symbol"><BrandMark priority /></span>
           <span className="brand__text"><strong>CARNIVAL</strong><small>WHERE MINDS MEET</small></span>
         </a>
 

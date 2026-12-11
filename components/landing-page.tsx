@@ -28,7 +28,7 @@ export default function LandingPage() {
     <main className="landing-shell">
       <header className="landing-header">
         <Link className="brand landing-brand" href="/" aria-label={t("landing.brand.aria")}>
-          <span className="brand__symbol"><BrandMark /></span>
+          <span className="brand__symbol"><BrandMark priority /></span>
           <span className="brand__text"><strong>CARNIVAL</strong><small>{t("brand.tagline")}</small></span>
         </Link>
         <nav className="landing-nav" aria-label={t("landing.nav.purpose")}>
@@ -122,7 +122,7 @@ export default function LandingPage() {
       </section>
 
       <section className="landing-values">
-        <div className="landing-values__art" aria-hidden="true"><span className="values-orbit values-orbit--one" /><span className="values-orbit values-orbit--two" /><BrandMark /><span className="values-seal"><Icon name="lock" size={17} /></span></div>
+        <div className="landing-values__art" aria-hidden="true"><span className="values-orbit values-orbit--one" /><span className="values-orbit values-orbit--two" /><BrandMark size="large" /><span className="values-seal"><Icon name="lock" size={17} /></span></div>
         <div className="landing-values__copy"><div className="eyebrow"><span className="eyebrow__line" />{t("landing.values.eyebrow")}</div><h2>{t("landing.values.title")}</h2><p>{t("landing.values.body")}</p><div className="landing-values__tags"><span><Icon name="shield" size={14} /> {t("landing.footer.privacy")}</span><span><Icon name="users" size={14} /> {t("landing.discover.title")}</span></div></div>
       </section>
 
@@ -134,7 +134,7 @@ export default function LandingPage() {
       </section>
 
       <footer className="landing-footer">
-        <Link className="brand landing-brand" href="/" aria-label={t("landing.brand.aria")}><span className="brand__symbol"><BrandMark /></span><span className="brand__text"><strong>CARNIVAL</strong><small>{t("brand.tagline")}</small></span></Link>
+        <Link className="brand landing-brand landing-brand--footer" href="/" aria-label={t("landing.brand.aria")}><span className="brand__symbol"><BrandMark size="large" /></span><span className="brand__text"><strong>CARNIVAL</strong><small>{t("brand.tagline")}</small></span></Link>
         <span>{t("landing.footer.note")}</span>
         <div><a href="#idea">{t("landing.nav.purpose")}</a><a href="/login">{t("landing.nav.login")}</a><a href="/register">{t("landing.nav.join")}</a><Link href="/app">{t("landing.hero.secondary")}</Link></div>
         <small>© 2026 CARNIVAL</small>

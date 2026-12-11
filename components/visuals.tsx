@@ -1,3 +1,4 @@
+import Image from "next/image";
 import type { ReactNode } from "react";
 import type { MaskTheme } from "@/lib/demo-data";
 import type { VenetianMaskDesign } from "@/lib/mask-design";
@@ -96,22 +97,19 @@ export function Icon({
   );
 }
 
-export function BrandMark({ light = false }: { light?: boolean }) {
+export function BrandMark({ light = false, size = "small", priority = false }: { light?: boolean; size?: "small" | "large"; priority?: boolean }) {
+  const dimension = size === "large" ? 68 : 40;
   return (
-    <svg
+    <Image
+      src="/images/carnival-logo.png"
+      alt=""
       aria-hidden="true"
       className={`brand-mark${light ? " brand-mark--light" : ""}`}
-      viewBox="0 0 44 32"
-      fill="none"
-    >
-      <path
-        d="M2.4 10.2C8.2 3.9 14.3 2.6 22 6.1c7.7-3.5 13.8-2.2 19.6 4.1L37 17.8c-2.4 3.7-5 5.5-8.2 5.5-2.4 0-4.6-1.3-6.8-3.8-2.2 2.5-4.4 3.8-6.8 3.8-3.2 0-5.8-1.8-8.2-5.5L2.4 10.2Z"
-        fill="currentColor"
-      />
-      <path d="m8.1 11.8 7.3-1.2-1.6 5.1c-2.7.1-4.6-1.2-5.7-3.9Z" fill="var(--mark-cutout)" />
-      <path d="m35.9 11.8-7.3-1.2 1.6 5.1c2.7.1 4.6-1.2 5.7-3.9Z" fill="var(--mark-cutout)" />
-      <path d="M19.8 17.7h4.4" stroke="var(--mark-cutout)" strokeWidth="1.2" strokeLinecap="round" />
-    </svg>
+      width={dimension}
+      height={dimension}
+      sizes={`${dimension}px`}
+      priority={priority}
+    />
   );
 }
 
